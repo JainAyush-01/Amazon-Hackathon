@@ -1,0 +1,17 @@
+{
+  "name": "@raahrakshak/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types, request schemas, risk rules v2, voice templates and demo data shared by the API and the web app.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

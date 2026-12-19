@@ -1,0 +1,23 @@
+node_modules/
+dist/
+coverage/
+.aws-sam/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+infra/samconfig.toml
+
+# Build artefacts and handoff bundles
+*.zip
+tmp/
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

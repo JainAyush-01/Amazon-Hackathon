@@ -1,0 +1,27 @@
+{
+  "name": "raahrakshak",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Route-by-route fog board for school buses: forecast, airport readings and attendant reports, with the in-charge's decision spoken to drivers in Hindi.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.scripts.json && npm run typecheck --workspaces --if-present",
+    "demo:geometry": "tsx scripts/build-demo-geometry.ts",
+    "demo:replay": "tsx scripts/build-replay-fixture.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
