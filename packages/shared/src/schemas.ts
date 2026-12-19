@@ -41,13 +41,24 @@ export const evaluateSchema = z.strictObject({
   segmentIds: z.array(segmentIdSchema).min(1).max(20).optional(),
 });
 
-/** Demo control: switch between live data and the Dec 18 replay, optionally jumping the replay clock. */
+/** Demo control: switch between live data and the Dec 18 replay, jump the replay clock, or let it run. */
 export const setModeSchema = z.strictObject({
   mode: z.enum(MODES),
   replayTime: z.iso.datetime().optional(),
+  running: z.boolean().optional(),
 });
+
+/** Demo control: a labelled, simulated report through the normal report path. */
+export const simulateReportSchema = z.strictObject({
+  routeId: routeIdSchema.default("route-1"),
+  segmentId: segmentIdSchema.default("seg-canal-bridge"),
+  reportType: z.enum(REPORT_TYPES).default("DENSE_FOG"),
+});
+
+export const busNumberSchema = z.coerce.number().int().min(1).max(999);
 
 export type CreateReportRequest = z.infer<typeof createReportSchema>;
 export type UpdateStatusRequest = z.infer<typeof updateStatusSchema>;
 export type EvaluateRequest = z.infer<typeof evaluateSchema>;
 export type SetModeRequest = z.infer<typeof setModeSchema>;
+export type SimulateReportRequest = z.infer<typeof simulateReportSchema>;

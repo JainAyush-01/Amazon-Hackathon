@@ -1,0 +1,26 @@
+{
+  "name": "@raahrakshak/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RaahRakshak backend: the API and risk-evaluation Lambda functions.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "tsx src/local/server.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.165",
+    "aws-sdk-client-mock": "^4.1.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-lambda": "^3.1194.0",
+    "@aws-sdk/client-sns": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@raahrakshak/shared": "^0.1.0",
+    "zod": "^4.6.7"
+  }
+}

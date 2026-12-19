@@ -1,0 +1,255 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  RaahRakshak: route-by-route fog board for school buses (AWS x WeMakeDevs Winter Hacks 2026).
+  Every resource is sized to stay inside AWS's free allowances.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Inbox for the transport in-charge's alerts and the CloudWatch alarms. Empty means no email.
+  ParentEmail:
+    Type: String
+    Default: ""
+    Description: Team-controlled test inbox that receives bus status changes only. Empty means none.
+  DemoKey:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Shared secret for the demo controls (mode switch, replay reset, seed).
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: http://localhost:5173
+    Description: Web origins allowed to call the API.
+  EmailDailyCap:
+    Type: Number
+    Default: 25
+    MinValue: 0
+    MaxValue: 200
+    Description: Most emails sent per day; SNS email stays free up to 1,000 a month.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasParentEmail: !Not [!Equals [!Ref ParentEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    Handler: index.handler
+    MemorySize: 256
+    Timeout: 15
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref DataTable
+        TOPIC_ARN: !Ref AlertsTopic
+        SCHOOL_ID: school-winter-demo
+        EMAIL_DAILY_CAP: !Ref EmailDailyCap
+
+Resources:
+  # One table for everything. Fixed capacity of 5 read and 5 write units sits inside DynamoDB's
+  # always-free 25 of each; TTL clears old live data at no cost.
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: RaahRakshak
+
+  DispatcherEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # The test parent inbox gets bus status changes only, never internal alerts.
+  ParentEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasParentEmail
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref ParentEmail
+      FilterPolicyScope: MessageAttributes
+      FilterPolicy:
+        audience: [all]
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowHeaders: [content-type, x-demo-key]
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+      # Caps the request rate so nobody can run up usage.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 7
+
+  EvaluateLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-evaluate
+      RetentionInDays: 7
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      Description: Routes, reports, bus status, announcements, parent page, notifications and demo controls
+      CodeUri: ../services/api/dist/api/
+      LoggingConfig:
+        LogFormat: Text
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          EVALUATE_FUNCTION_NAME: !Ref EvaluateFunction
+          DEMO_KEY: !Ref DemoKey
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DataTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EvaluateFunction
+      Events:
+        Health: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/health", Method: GET } }
+        Board: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/board", Method: GET } }
+        Routes: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes", Method: GET } }
+        RouteDetail: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}", Method: GET } }
+        Reports: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/reports", Method: POST } }
+        Status: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/status", Method: POST } }
+        Briefing: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/briefing", Method: POST } }
+        Announcements: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/announcements", Method: GET } }
+        Parent: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/parent/{busNumber}", Method: GET } }
+        Notifications: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/notifications", Method: GET } }
+        ModeRead: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/mode", Method: GET } }
+        ModeChange: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/mode", Method: POST } }
+        DemoSeed: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/demo/seed", Method: POST } }
+        DemoReset: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/demo/reset", Method: POST } }
+        DemoSimulate: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/demo/simulate-report", Method: POST } }
+
+  EvaluateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-evaluate
+      Description: Fetches the forecast and airport reading, applies risk rules v2 and saves risk with reasons
+      CodeUri: ../services/api/dist/evaluate/
+      Timeout: 20
+      LoggingConfig:
+        LogFormat: Text
+        LogGroup: !Ref EvaluateLogGroup
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DataTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+      Events:
+        EvaluateAll: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/evaluate", Method: POST } }
+        EvaluateRoute: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/evaluate", Method: POST } }
+
+  # Three alarms; CloudWatch's free tier covers ten.
+  EvaluationFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-evaluation-failures
+      AlarmDescription: A road segment could not be evaluated. See the evaluate function's log group.
+      Namespace: RaahRakshak
+      MetricName: SegmentEvaluationErrors
+      Dimensions:
+        - Name: Service
+          Value: evaluate
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-api-errors
+      AlarmDescription: The API function failed. See its log group.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+  # Early warning long before usage could leave the free tier: normal demo use is a few hundred calls an hour.
+  HighTrafficAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-high-traffic
+      AlarmDescription: Unusually many API calls in an hour. Check who is calling, or delete the stack.
+      Namespace: AWS/ApiGateway
+      MetricName: Count
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+        - Name: Stage
+          Value: $default
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 3000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the HTTP API
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  TableName:
+    Value: !Ref DataTable
+  TopicArn:
+    Value: !Ref AlertsTopic
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  EvaluateFunctionName:
+    Value: !Ref EvaluateFunction

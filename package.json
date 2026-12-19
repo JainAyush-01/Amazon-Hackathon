@@ -9,12 +9,15 @@
     "node": ">=22.12"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "services/*"
   ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.scripts.json && npm run typecheck --workspaces --if-present",
+    "build:api": "npm run build -w @raahrakshak/api",
+    "dev:api": "npm run dev -w @raahrakshak/api",
     "demo:geometry": "tsx scripts/build-demo-geometry.ts",
     "demo:replay": "tsx scripts/build-replay-fixture.ts"
   },

@@ -18,8 +18,8 @@ The code is written in four parts:
 | Part | What it adds | State |
 |---|---|---|
 | 1. Core | Shared types, request schemas, risk rules v2, Hindi and English voice templates, demo routes, Dec 18 replay data, tests | Done |
-| 2. Backend on AWS | API Gateway, Lambda, DynamoDB, SNS and CloudWatch, deployed with AWS SAM in Mumbai (ap-south-1) | Next |
-| 3. Web app | Dispatcher board with map, attendant one-tap reports, evidence page | |
+| 2. Backend on AWS | API Gateway, two Lambda functions, DynamoDB, SNS and CloudWatch, defined in AWS SAM for Mumbai (ap-south-1), plus a local server | Done; deploy pending |
+| 3. Web app | Dispatcher board with map, attendant one-tap reports, evidence page | Next |
 | 4. Voice and public pages | Amazon Polly announcements, driver voice mode, parent status page, Amplify Hosting | |
 
 ## Repository layout
@@ -30,11 +30,56 @@ packages/shared/   Code used by both the API and the web app
   src/risk-input.ts    Turns a segment's forecast, airport reading and latest report into the engine's input
   src/voice.ts         The fixed message templates Polly will speak (no AI-written text)
   src/schemas.ts       Zod schemas for every request body
+  src/api-types.ts     Shapes of every API response
   src/metar.ts         Reads visibility from raw airport reports (METAR)
   src/demo/            Winter Demo School, its two routes and the Dec 18 replay data
-  tests/               Vitest unit tests
+services/api/      The backend
+  src/handlers/        Lambda entry points: api.ts (routes, reports, status, messages) and evaluate.ts (risk evaluation)
+  src/services/        Evaluation, reports, status, briefings, the live and replay data sources, SNS email
+  src/store/           Single-table DynamoDB access, with an in-memory twin for tests and local runs
+  src/local/server.ts  The same API on an in-memory table, for building the web app without AWS
+infra/template.yaml  AWS SAM template for everything the backend runs on
 scripts/           Generators for the demo geometry and the replay data
 ```
+
+## How the backend works
+
+| AWS service | Job |
+|---|---|
+| API Gateway (HTTP API) | One entry point for every view, rate-limited to 5 requests a second |
+| Lambda `raahrakshak-api` | Saves attendant reports and bus status with the server's time, creates notifications and driver announcements, runs the replay clock |
+| Lambda `raahrakshak-evaluate` | Fetches the forecast and the airport reading, applies rules v2, saves each segment's risk with its reasons; the API function invokes it after every report |
+| DynamoDB | One table: routes, shared road segments, reports, risk, bus status, notifications, announcements |
+| SNS | Emails the in-charge on a new HIGH and on status changes; a test parent inbox receives status changes only |
+| CloudWatch | Logs kept for 7 days; alarms on failed evaluations, API errors and unusual traffic |
+
+One report on a shared stretch updates every route that uses it. A segment that newly turns HIGH sends one notification and queues a spoken alert for each of those routes' drivers.
+
+### API
+
+| Method and path | What it does |
+|---|---|
+| `GET /board` | Everything the dispatcher board needs: clock, school, segments, routes with status, risk per segment |
+| `GET /routes`, `GET /routes/{routeId}` | Route summaries, or one route with its segments in order |
+| `POST /routes/{routeId}/reports` | Attendant one-tap report `{ segmentId, reportType }`; the server stamps the time and re-scores the stretch |
+| `POST /routes/{routeId}/status` | `ON_TIME`, `DELAYED` (with `delayMinutes`) or `CANCELLED`, with `reasonCode` `FOG` or `OTHER` |
+| `POST /evaluate`, `POST /routes/{routeId}/evaluate` | Refresh: fetch fresh data and re-score |
+| `POST /routes/{routeId}/briefing` | Driver taps Start: queues the start-of-route briefing |
+| `GET /routes/{routeId}/announcements?after=` | Driver phone polls for new spoken messages |
+| `GET /parent/{busNumber}` | Parent status page: status and the message in Hindi and English |
+| `GET /notifications` | The in-charge's notification centre |
+| `GET /mode`; `POST /mode`, `POST /demo/reset`, `POST /demo/seed` | Live or replay clock; changing it needs the `x-demo-key` header |
+| `POST /demo/simulate-report` | A labelled, simulated dense-fog report through the normal report path |
+
+Errors come back as `{ "error": { "code", "message" } }` with status 400, 403, 404 or 503.
+
+### Staying inside AWS's free allowances
+
+- **DynamoDB** uses fixed capacity of 5 read and 5 write units (the always-free tier covers 25 of each). Old live data expires on its own.
+- **The API** is throttled to 5 requests a second. A CloudWatch alarm fires at 3,000 calls in an hour, far above normal demo use.
+- **Emails** are capped at 25 a day in code. SNS email is free up to 1,000 a month.
+- **Logs** are kept for 7 days. There are 3 alarms (10 are free).
+- **Not used:** no VPC, NAT gateway, KMS key, Secrets Manager or custom domain.
 
 ## Risk rules v2
 
@@ -66,9 +111,35 @@ Requires Node.js 22.12 or later.
 
 ```bash
 npm install
-npm test            # unit tests
+npm test            # unit and API tests
 npm run typecheck   # TypeScript, all packages and scripts
+npm run dev:api     # the API on http://localhost:3001 with an in-memory table
 ```
+
+The local API starts on the Dec 18 replay at 05:30 IST.
+- **Replay mode** works offline.
+- **Live mode** calls Open-Meteo and aviationweather.gov.
+- **No emails** are sent locally.
+- **The demo key** is `local-demo-key`, unless you set `DEMO_KEY`.
+
+### Deploying to AWS
+
+Needs the AWS CLI with credentials for `ap-south-1` and the AWS SAM CLI.
+
+```bash
+npm run build:api                                     # bundles both Lambda functions
+cp infra/samconfig.toml.example infra/samconfig.toml  # then set the inboxes and a long random demo key
+cd infra
+sam deploy                                            # shows the change set and asks before creating anything
+```
+
+Then load the demo data once:
+
+```bash
+curl -X POST <ApiUrl>/demo/seed -H "x-demo-key: <your demo key>"
+```
+
+AWS emails each inbox a link that must be clicked before notifications arrive.
 
 To regenerate the demo data (needs internet):
 

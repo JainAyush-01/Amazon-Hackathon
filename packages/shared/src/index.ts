@@ -10,6 +10,8 @@ export * from "./labels";
 export * from "./describe";
 export * from "./voice";
 export * from "./schemas";
+export * from "./api-types";
+export * from "./mode";
 export * from "./demo/fixture-types";
 export * from "./demo/school";
 export * from "./demo/replay";

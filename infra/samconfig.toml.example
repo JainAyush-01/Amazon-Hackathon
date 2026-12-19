@@ -1,0 +1,18 @@
+# Copy to infra/samconfig.toml (git-ignored), then fill in the inboxes and a long random demo key.
+# Deploy:
+#   npm run build:api
+#   cd infra
+#   sam deploy
+version = 0.1
+
+[default.global.parameters]
+stack_name = "raahrakshak"
+
+[default.deploy.parameters]
+region = "ap-south-1"
+resolve_s3 = true
+s3_prefix = "raahrakshak"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
+parameter_overrides = "AlertEmail=\"in-charge@example.com\" ParentEmail=\"parent-test@example.com\" DemoKey=\"replace-with-a-long-random-string\" AllowedOrigins=\"http://localhost:5173\""

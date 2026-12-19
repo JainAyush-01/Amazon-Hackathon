@@ -71,6 +71,8 @@ export interface Report {
   reporterRole: ReporterRole;
   /** Set by the server (replay clock in replay mode), never by the client. */
   reportedAt: string;
+  /** Real server time when the report arrived. */
+  receivedAt?: string;
   note?: string;
   location?: LatLon;
   mode: Mode;
@@ -104,6 +106,7 @@ export interface RouteStatus {
   delayMinutes: number | null;
   reasonCode: StatusReason;
   note: string | null;
-  updatedAt: string;
+  /** Clock time of the last change; null while the bus is still on its normal schedule. */
+  updatedAt: string | null;
   mode: Mode;
 }
