@@ -52,7 +52,7 @@ def download(url, attempts=4):
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, ssl.SSLCertVerificationError):
                 break
-        except (http.client.IncompleteRead, TimeoutError):
+        except (http.client.IncompleteRead, TimeoutError, ConnectionError):
             pass
         if attempt < attempts:
             time.sleep(10 * attempt)

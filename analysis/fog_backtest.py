@@ -7,9 +7,12 @@ hindsight, in two groups:
   - what a dispatcher actually has: the ECMWF run published by 5 AM (started 17:30 IST the day
     before), the one published by 6 PM the day before (started 11:30 IST), and the UK Met Office
     day-ahead run.
-It scores RaahRakshak's rules v2 on the forecast alone. The airport reading is left out because it
-is the truth being scored, and attendant reports cannot be replayed. A persistence baseline is
-included: expect fog this morning if the airport reported it yesterday morning.
+Most rules score one signal on its own, with RaahRakshak's rules v2 applied to the forecast. A
+persistence baseline expects fog this morning if the airport reported it yesterday morning.
+
+The RaahRakshak rows add what the board also has by 5 AM: the airport's latest reading from
+04:01-04:59, scored with rules v2. That reading comes from the same airport as the truth, so these
+rows are optimistic for routes up to 25 km away. Attendant reports cannot be replayed from archives.
 
 Example:
     python fog_backtest.py --start 2025-12-01 --end 2026-01-31
@@ -37,12 +40,14 @@ RULES = {
     "  GFS: visibility under 1,000 m": lambda s, limit: s["gfs"] < 1000,
     "  UK Met Office: visibility under 1,000 m": lambda s, limit: s["ukmo"] < 1000,
     "What a dispatcher actually has": None,
-    "  Rules v2 HIGH, ECMWF run ready by 5 AM": lambda s, limit: s["score_5am"] >= HIGH,
-    "  Rules v2 MODERATE+, ECMWF run ready by 5 AM": lambda s, limit: s["score_5am"] >= MODERATE,
-    "  Rules v2 HIGH, ECMWF run ready by 6 PM before": lambda s, limit: s["score_6pm"] >= HIGH,
+    "  RaahRakshak by 5 AM, forecast + airport: MODERATE+": lambda s, limit: s["board_5am"] >= MODERATE,
+    "  RaahRakshak by 5 AM, forecast + airport: HIGH": lambda s, limit: s["board_5am"] >= HIGH,
+    "  Forecast alone, rules v2 HIGH, run by 5 AM": lambda s, limit: s["score_5am"] >= HIGH,
+    "  Forecast alone, rules v2 MODERATE+, run by 5 AM": lambda s, limit: s["score_5am"] >= MODERATE,
+    "  Forecast alone, rules v2 HIGH, run by 6 PM before": lambda s, limit: s["score_6pm"] >= HIGH,
     "  UK Met Office day-ahead: under 1,000 m": lambda s, limit: s["ukmo_day1"] < 1000,
     "  Persistence: same fog yesterday morning": lambda s, limit: s["yesterday"] is not None and s["yesterday"] < limit,
-    "  5 AM rules v2 HIGH, or same fog yesterday": lambda s, limit: s["score_5am"] >= HIGH or (
+    "  5 AM forecast HIGH, or same fog yesterday": lambda s, limit: s["score_5am"] >= HIGH or (
         s["yesterday"] is not None and s["yesterday"] < limit),
 }
 
@@ -52,17 +57,22 @@ def to_metres(miles):
     return round(float(miles) * 1609.344 / 50) * 50
 
 
-def observed_mornings(station, start, end):
-    """Lowest reported visibility in metres for each morning window with at least four reports."""
+def airport_mornings(station, start, end):
+    """Per morning: the lowest visibility reported in the window (with at least four reports), and the
+    latest reading from the hour before it that is under 60 minutes old at 05:00."""
     text = metar_archive(station, start, end + dt.timedelta(days=1), ["vsby"])
-    reports = {}
+    window, before = {}, {}
     for row in csv.DictReader(io.StringIO(text)):
         if row["vsby"] in ("", "M"):
             continue
         t = dt.datetime.strptime(row["valid"], "%Y-%m-%d %H:%M")
+        metres = to_metres(row["vsby"])
         if t.hour in WINDOW_HOURS:
-            reports.setdefault(t.date(), []).append(to_metres(row["vsby"]))
-    return {day: min(values) for day, values in reports.items() if len(values) >= 4}
+            window.setdefault(t.date(), []).append(metres)
+        elif t.hour == WINDOW_HOURS.start - 1 and t.minute > 0:
+            before.setdefault(t.date(), []).append((t, metres))
+    observed = {day: min(values) for day, values in window.items() if len(values) >= 4}
+    return observed, {day: max(readings)[1] for day, readings in before.items()}
 
 
 def forecast_points(visibility):
@@ -73,6 +83,19 @@ def forecast_points(visibility):
         return 40
     if visibility < 5000:
         return 15
+    return 0
+
+
+def airport_points(visibility):
+    """Rules v2 points for the nearest airport's reading; no reading scores nothing."""
+    if visibility is None:
+        return 0
+    if visibility < 200:
+        return 40
+    if visibility < 500:
+        return 25
+    if visibility < 1000:
+        return 10
     return 0
 
 
@@ -130,7 +153,7 @@ def main():
     print("station          mornings  dense (<200 m)  moderate or worse (<500 m)  no forecast")
     for station in args.stations:
         city, lat, lon = AIRPORTS[station]
-        observed = observed_mornings(station, args.start, args.end)
+        observed, before = airport_mornings(station, args.start, args.end)
         archived = archived_mornings(lat, lon, args.start, args.end)
         days = sorted(d for d in observed if args.start <= d <= args.end)
         usable = []
@@ -143,7 +166,8 @@ def main():
                 continue
             usable.append(day)
             samples.append({"observed": observed[day], "yesterday": observed.get(day - dt.timedelta(days=1)),
-                            "score_5am": score_5am, "score_6pm": score_6pm, **archived[day]})
+                            "score_5am": score_5am, "score_6pm": score_6pm,
+                            "board_5am": min(100, score_5am + airport_points(before.get(day))), **archived[day]})
         dense = sum(observed[d] < 200 for d in usable)
         moderate = sum(observed[d] < 500 for d in usable)
         print(f"{station} {city:11} {len(usable):8}  {dense:14}  {moderate:26}  {len(days) - len(usable):11}")
@@ -169,6 +193,8 @@ def main():
         print(f"\nOn the {len(dense)} dense-fog mornings, the median lowest freshest-run forecast was "
               f"ECMWF {medians['ecmwf']:,.0f} m, GFS {medians['gfs']:,.0f} m, "
               f"UK Met Office {medians['ukmo']:,.0f} m (observed: under 200 m).")
+        unflagged = sum(s["board_5am"] < MODERATE for s in dense)
+        print(f"On {unflagged} of them RaahRakshak had nothing flagged by 5 AM; attendant reports are for those.")
 
 
 if __name__ == "__main__":

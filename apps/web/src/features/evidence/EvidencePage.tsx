@@ -9,8 +9,14 @@ interface BacktestRow {
 
 /** From analysis/fog_backtest.py: 328 school-run mornings (05:00-08:59 IST) at six airports, Dec 2025 to Jan 2026. */
 const BACKTEST: BacktestRow[] = [
-  { rule: "Forecast under 1 km, run available at 5 AM (rules v2: HIGH)", dense: [52, 30, 36], moderate: [59, 58, 29], highlight: true },
-  { rule: "Same, run available around 6 PM the evening before", dense: [49, 33, 32], moderate: [56, 61, 25] },
+  {
+    rule: "RaahRakshak by 5 AM, before any attendant report: the 5 AM forecast plus the airport's latest reading, flagged MODERATE or HIGH",
+    dense: [71, 11, 41],
+    moderate: [80, 37, 32],
+    highlight: true,
+  },
+  { rule: "Forecast alone: ECMWF run published by 5 AM, under 1 km", dense: [52, 30, 36], moderate: [59, 58, 29] },
+  { rule: "Forecast alone: run published around 6 PM the evening before", dense: [49, 33, 32], moderate: [56, 61, 25] },
   { rule: "UK Met Office day-ahead run, under 1 km", dense: [37, 45, 23], moderate: [44, 73, 16] },
   { rule: "GFS, even its freshest run, under 1 km", dense: [0, 82, 0], moderate: [0, 117, 0] },
   { rule: "Fog reported at the airport the morning before", dense: [42, 40, 37], moderate: [71, 46, 40] },
@@ -34,7 +40,8 @@ export function EvidencePage() {
         <h1 className="text-2xl font-bold">Why a forecast alone is not enough</h1>
         <p className="mt-1 text-ink-soft">
           We scored the forecast a school would really have had at 5 AM against what six North Indian airports reported during the
-          school run, on 328 winter mornings.
+          school run, on 328 winter mornings. The first row is RaahRakshak before any attendant report; the others are single
+          signals, the way schools use them today.
         </p>
       </div>
 
@@ -45,11 +52,13 @@ export function EvidencePage() {
         </Card>
         <Card>
           <p className="text-3xl font-bold tabular-nums">52</p>
-          <p className="text-sm text-ink-soft">of them caught by the 5 AM forecast; about 2 in 5 of its high alerts were false</p>
+          <p className="text-sm text-ink-soft">of them caught by the 5 AM forecast alone; about 2 in 5 of its high alerts were false</p>
         </Card>
         <Card>
-          <p className="text-3xl font-bold tabular-nums">0</p>
-          <p className="text-sm text-ink-soft">caught by GFS, which is why RaahRakshak asks for the ECMWF model by name</p>
+          <p className="text-3xl font-bold tabular-nums">71</p>
+          <p className="text-sm text-ink-soft">
+            flagged by RaahRakshak by 5 AM once the airport's reading is added; attendant reports are for the other 11
+          </p>
         </Card>
       </div>
 
@@ -86,7 +95,10 @@ export function EvidencePage() {
         <p className="mt-3 text-xs text-ink-soft">
           Truth: the lowest visibility each airport reported (METAR, Iowa Environmental Mesonet archive). Forecasts: only the runs that
           had been published by that hour, from Open-Meteo's archives, so there is no hindsight. Airports are a proxy for school
-          routes. Code: analysis/fog_backtest.py.
+          routes. The RaahRakshak row adds the airport's latest reading from before 05:00, scored with rules v2; it comes from the same
+          airport as the truth, so it is optimistic for routes up to 25 km away. Attendant reports cannot be backtested, because no
+          archive records what bus staff saw. GFS caught nothing, which is why RaahRakshak asks for the ECMWF model by name. Code:
+          analysis/fog_backtest.py.
         </p>
       </Card>
 

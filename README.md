@@ -18,7 +18,7 @@ Built for AWS x WeMakeDevs Winter Hacks 2026. RaahRakshak is a decision-support 
 
 It is 5:15 on a December morning in Lucknow, and a private school's buses leave between 5:45 and 6:30. The forecast says visibility is fine. The airport is reporting 50 m. Bus 1's attendant, at the canal bridge, can see it is not fine. Those three facts sit in three different places, and the drivers who leave later hear none of them.
 
-- **The forecast misses fog.** At six North Indian airports, dense fog (under 200 m) hit the 05:00-09:00 school run on 82 of 328 mornings in December 2025 and January 2026. The best forecast a school could have had at 5 AM caught 52 of them, and about 2 in 5 of its alerts were false. The GFS model caught none. See [the backtest](#evidence-the-backtest).
+- **The forecast misses fog.** At six North Indian airports, dense fog (under 200 m) hit the 05:00-09:00 school run on 82 of 328 mornings in December 2025 and January 2026. The best forecast a school could have had at 5 AM caught 52 of them, and about 2 in 5 of its alerts were false. The GFS model caught none. Adding the airport's own reading, as RaahRakshak does, flags 71 by 5 AM. See [the backtest](#evidence-the-backtest).
 - **Dec 18, 2026 was one of those mornings.** The forecast for Lucknow said 4.7 to 5.4 km; the airport reported 50 m at 6 AM.
 - **Fog crashes involve school buses:** Jhajjar, Dec 14, 2025 (one student killed, 31 injured); Shahjahanpur, Dec 11, 2025; Hanumangarh, Dec 5, 2026 (fog suspected). In 2023, 14,617 people died in road crashes in India in foggy or misty weather.
 - **Schools already change plans for fog.** Bareilly closed classes 1 to 8 on Dec 17 and 18, 2026, and Samastipur and Tarn Taran moved school timings. On Dec 23, 2025, Punjab told schools not to pressure drivers over fog delays.
@@ -187,18 +187,20 @@ The rules are one pure, unit-tested function: `calculateSegmentRisk()` in `packa
 We scored the forecast a school could really have had at 5 AM against what six North Indian airports (Delhi, Lucknow, Amritsar, Varanasi, Patna and Jaipur) reported during the school run, 05:00 to 08:59 IST, on 328 mornings in December 2025 and January 2026.
 - **Forecasts:** archived model runs from Open-Meteo, counted only if they had been published by that hour, so there is no hindsight.
 - **Truth:** the lowest visibility each airport reported (METAR, from the Iowa Environmental Mesonet archive). Airports stand in for school routes.
+- **RaahRakshak row:** what the board has by 5 AM, before any attendant report: the 5 AM forecast plus the airport's latest reading from before 05:00, scored with rules v2.
 
 | Rule | Dense fog (under 200 m), 82 mornings: caught / missed / false alarms | Under 500 m, 117 mornings: caught / missed / false alarms |
 |---|---|---|
-| Rules v2 HIGH from the forecast alone, ECMWF run published by 5 AM | 52 / 30 / 36 | 59 / 58 / 29 |
-| Same, run published around 6 PM the evening before | 49 / 33 / 32 | 56 / 61 / 25 |
+| **RaahRakshak by 5 AM, before any attendant report: forecast plus airport reading, flagged MODERATE or HIGH** | **71 / 11 / 41** | **80 / 37 / 32** |
+| Forecast alone: ECMWF run published by 5 AM, under 1 km | 52 / 30 / 36 | 59 / 58 / 29 |
+| Forecast alone: run published around 6 PM the evening before | 49 / 33 / 32 | 56 / 61 / 25 |
 | UK Met Office day-ahead run, under 1 km | 37 / 45 / 23 | 44 / 73 / 16 |
 | GFS, even its freshest run, under 1 km | 0 / 82 / 0 | 0 / 117 / 0 |
 | Fog reported at the airport the morning before | 42 / 40 / 37 | 71 / 46 / 40 |
 | 5 AM forecast, or fog the morning before | 64 / 18 / 63 | 91 / 26 / 58 |
 | Upper bound: the freshest ECMWF run, which is published too late to use | 61 / 21 / 50 | 73 / 44 / 38 |
 
-The airport reading is left out of these scores because it is the truth being measured, and attendant reports cannot be replayed from archives. The forecast alone misses more than a third of dense-fog mornings; the first bus's attendant is how a school catches the rest.
+The single-signal rows leave out the airport reading because it is the truth being measured. The RaahRakshak row uses only the reading from before 05:00 and is scored from 05:00 on; because it comes from the same airport, it is optimistic for routes up to 25 km away. Attendant reports cannot be replayed from archives. They are for the 11 dense-fog mornings with nothing flagged by 5 AM, and for stretches where the fog differs from the airport's.
 
 To rerun it (Python 3, standard library only; downloads are cached in `analysis/data`):
 
