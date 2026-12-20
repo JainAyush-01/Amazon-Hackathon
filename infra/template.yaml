@@ -12,7 +12,7 @@ Parameters:
   ParentEmail:
     Type: String
     Default: ""
-    Description: Team-controlled test inbox that receives bus status changes only. Empty means none.
+    Description: Test inbox standing in for parents; it receives bus status changes only. Empty means none.
   DemoKey:
     Type: String
     NoEcho: true
@@ -28,6 +28,12 @@ Parameters:
     MinValue: 0
     MaxValue: 200
     Description: Most emails sent per day; SNS email stays free up to 1,000 a month.
+  VoiceDailyCharCap:
+    Type: Number
+    Default: 20000
+    MinValue: 0
+    MaxValue: 100000
+    Description: Most characters Amazon Polly may turn into new clips per day; replaying a stored clip is free.
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
@@ -101,11 +107,24 @@ Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      CorsConfiguration:
-        AllowOrigins: !Ref AllowedOrigins
-        AllowHeaders: [content-type, x-demo-key]
-        AllowMethods: [GET, POST, OPTIONS]
-        MaxAge: 600
+      # CORS lives in the OpenAPI body so it can name the Amplify address, which exists only once the app is
+      # created; SAM's CorsConfiguration cannot take a computed list. Extra origins (localhost) come from AllowedOrigins.
+      DefinitionBody:
+        openapi: "3.0.1"
+        info:
+          title: raahrakshak
+          version: "1.0"
+        paths: {}
+        x-amazon-apigateway-cors:
+          allowOrigins: !Split
+            - ","
+            - !Join
+              - ","
+              - - !Sub "https://main.${WebApp.DefaultDomain}"
+                - !Join [",", !Ref AllowedOrigins]
+          allowHeaders: [content-type, x-demo-key]
+          allowMethods: [GET, POST, OPTIONS]
+          maxAge: 600
       # Caps the request rate so nobody can run up usage.
       DefaultRouteSettings:
         ThrottlingBurstLimit: 10
@@ -126,6 +145,60 @@ Resources:
     Properties:
       LogGroupName: !Sub /aws/lambda/${AWS::StackName}-evaluate
       RetentionInDays: 7
+
+  VoiceLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-voice
+      RetentionInDays: 7
+
+  # Private store for Polly clips, reached only through short-lived signed links. Clips expire after 30 days.
+  ClipsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-clips
+            Status: Enabled
+            ExpirationInDays: 30
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  # Hosts the web app. Builds are uploaded by scripts/deploy-web.ts, so no repository connection is needed.
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Ref AWS::StackName
+      Description: RaahRakshak web app
+      Platform: WEB
+      CustomRules:
+        - Source: "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>"
+          Target: /index.html
+          Status: "200"
+
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      EnableAutoBuild: false
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -183,7 +256,34 @@ Resources:
         EvaluateAll: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/evaluate", Method: POST } }
         EvaluateRoute: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/evaluate", Method: POST } }
 
-  # Three alarms; CloudWatch's free tier covers ten.
+  VoiceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-voice
+      Description: Fills a fixed template, has Amazon Polly (Kajal, neural) speak it once, stores the clip in S3 and returns a short-lived link
+      CodeUri: ../services/api/dist/voice/
+      LoggingConfig:
+        LogFormat: Text
+        LogGroup: !Ref VoiceLogGroup
+      Environment:
+        Variables:
+          CLIPS_BUCKET: !Ref ClipsBucket
+          VOICE_DAILY_CHAR_CAP: !Ref VoiceDailyCharCap
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DataTable
+        - S3CrudPolicy:
+            BucketName: !Ref ClipsBucket
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: "*"
+      Events:
+        AnnouncementAudio: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/routes/{routeId}/announcements/{announcementId}/audio", Method: GET } }
+        ParentAudio: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/parent/{busNumber}/audio", Method: GET } }
+
+  # Four alarms; CloudWatch's free tier covers ten.
   EvaluationFailuresAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -220,6 +320,24 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
 
+  VoiceErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-voice-errors
+      AlarmDescription: The voice function failed. See its log group.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref VoiceFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+
   # Early warning long before usage could leave the free tier: normal demo use is a few hundred calls an hour.
   HighTrafficAlarm:
     Type: AWS::CloudWatch::Alarm
@@ -242,6 +360,11 @@ Resources:
       AlarmActions: [!Ref AlertsTopic]
 
 Outputs:
+  WebUrl:
+    Description: Public address of the web app (Amplify Hosting)
+    Value: !Sub "https://main.${WebApp.DefaultDomain}"
+  AmplifyAppId:
+    Value: !GetAtt WebApp.AppId
   ApiUrl:
     Description: Base URL of the HTTP API
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
@@ -249,7 +372,11 @@ Outputs:
     Value: !Ref DataTable
   TopicArn:
     Value: !Ref AlertsTopic
+  ClipsBucketName:
+    Value: !Ref ClipsBucket
   ApiFunctionName:
     Value: !Ref ApiFunction
   EvaluateFunctionName:
     Value: !Ref EvaluateFunction
+  VoiceFunctionName:
+    Value: !Ref VoiceFunction

@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { BUS_STATUSES, MODES, REPORT_TYPES, REPORTER_ROLES, STATUS_REASONS } from "./types";
+import { BUS_STATUSES, LANGUAGES, MODES, REPORT_TYPES, REPORTER_ROLES, STATUS_REASONS } from "./types";
 
 export const routeIdSchema = z.string().regex(/^route-[a-z0-9-]{1,40}$/, "Unknown route ID format");
 export const segmentIdSchema = z.string().regex(/^seg-[a-z0-9-]{1,40}$/, "Unknown segment ID format");
+export const announcementIdSchema = z.string().regex(/^[0-9a-f-]{36}$/, "Unknown announcement ID format");
+export const languageSchema = z.enum(LANGUAGES, { error: "lang must be hi or en" });
 
 export const latLonSchema = z.strictObject({
   lat: z.number().min(-90).max(90),

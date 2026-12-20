@@ -8,6 +8,8 @@ import { cn } from "./ui";
 const NAV = [
   { to: "/", label: "Board" },
   { to: "/attendant", label: "Attendant" },
+  { to: "/driver", label: "Driver" },
+  { to: "/parent", label: "Parent" },
   { to: "/evidence", label: "Evidence" },
 ];
 
@@ -48,7 +50,7 @@ export function AppHeader() {
             <NavLink
               key={item.to}
               to={item.to}
-              end
+              end={item.to === "/"}
               className={({ isActive }) =>
                 cn("rounded-lg px-3 py-1.5 text-sm font-medium", isActive ? "bg-mist text-ink" : "text-ink-soft hover:bg-mist")
               }

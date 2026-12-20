@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { API_ROUTE_KEYS, EVALUATE_ROUTE_KEYS } from "../src/routes";
+import { API_ROUTE_KEYS, EVALUATE_ROUTE_KEYS, VOICE_ROUTE_KEYS } from "../src/routes";
 import { createTestApp } from "./helpers";
 
 describe("API contract", () => {
@@ -58,6 +58,6 @@ describe("API contract", () => {
   it("declares exactly the routes the Lambda functions serve in the SAM template", () => {
     const template = readFileSync(new URL("../../../infra/template.yaml", import.meta.url), "utf8");
     const declared = [...template.matchAll(/Path: "([^"]+)", Method: (\w+)/g)].map(([, path, method]) => `${method} ${path}`);
-    expect(declared.sort()).toEqual([...API_ROUTE_KEYS, ...EVALUATE_ROUTE_KEYS].sort());
+    expect(declared.sort()).toEqual([...API_ROUTE_KEYS, ...EVALUATE_ROUTE_KEYS, ...VOICE_ROUTE_KEYS].sort());
   });
 });

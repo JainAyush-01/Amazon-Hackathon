@@ -12,9 +12,13 @@ coverage/
 !.env.example
 infra/samconfig.toml
 
-# Build artefacts and handoff bundles
+# Build artefacts
 *.zip
 tmp/
+
+# Backtest download cache
+analysis/data/
+__pycache__/
 
 .DS_Store
 Thumbs.db

@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 await rm(new URL("./dist", import.meta.url), { recursive: true, force: true });
 
-for (const name of ["api", "evaluate"]) {
+for (const name of ["api", "evaluate", "voice"]) {
   await build({
     entryPoints: [`src/handlers/${name}.ts`],
     outfile: `dist/${name}/index.mjs`,

@@ -20,8 +20,15 @@ export const API_ROUTE_KEYS = [
 /** Routes served by the risk-evaluation Lambda. */
 export const EVALUATE_ROUTE_KEYS = ["POST /evaluate", "POST /routes/{routeId}/evaluate"] as const;
 
+/** Routes served by the voice Lambda (Amazon Polly and the S3 clip cache). */
+export const VOICE_ROUTE_KEYS = [
+  "GET /routes/{routeId}/announcements/{announcementId}/audio",
+  "GET /parent/{busNumber}/audio",
+] as const;
+
 export type ApiRouteKey = (typeof API_ROUTE_KEYS)[number];
 export type EvaluateRouteKey = (typeof EVALUATE_ROUTE_KEYS)[number];
+export type VoiceRouteKey = (typeof VOICE_ROUTE_KEYS)[number];
 
 export interface RouteMatch {
   routeKey: string;

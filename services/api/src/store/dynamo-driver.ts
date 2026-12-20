@@ -81,6 +81,7 @@ export class DynamoDriver implements TableDriver {
   }
 
   async increment(pk: string, sk: string, by: number, cap: number, expiresAt?: number): Promise<number | null> {
+    if (by > cap) return null;
     try {
       const out = await this.client.send(
         new UpdateCommand({

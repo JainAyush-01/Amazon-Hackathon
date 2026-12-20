@@ -21,11 +21,17 @@
     "dev:api": "npm run dev -w @raahrakshak/api",
     "build:web": "npm run build -w @raahrakshak/web",
     "dev:web": "npm run dev -w @raahrakshak/web",
+    "deploy:web": "tsx scripts/deploy-web.ts",
+    "teardown": "tsx scripts/teardown.ts",
     "demo:geometry": "tsx scripts/build-demo-geometry.ts",
     "demo:replay": "tsx scripts/build-replay-fixture.ts"
   },
   "devDependencies": {
+    "@aws-sdk/client-amplify": "^3.1194.0",
+    "@aws-sdk/client-cloudformation": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@types/node": "^22.20.8",
+    "fflate": "^0.8.4",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

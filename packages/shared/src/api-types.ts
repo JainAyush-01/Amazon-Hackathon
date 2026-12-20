@@ -1,5 +1,5 @@
 import type { RiskResult } from "./risk-engine";
-import type { LatLon, LocalizedText, Mode, Report, RiskLevel, Route, RouteStatus, School, Segment } from "./types";
+import type { Language, LatLon, LocalizedText, Mode, Report, RiskLevel, Route, RouteStatus, School, Segment } from "./types";
 import type { AnnouncementKind } from "./voice";
 
 /** Demo mode and the replay clock, stored once for the whole deployment. */
@@ -120,6 +120,15 @@ export interface ParentStatusResponse {
   status: RouteStatus;
   message: LocalizedText;
   isDemo: boolean;
+}
+
+/** A spoken message: a short-lived link to the clip Amazon Polly made for it. */
+export interface AudioClipResponse {
+  url: string;
+  expiresAt: string;
+  language: Language;
+  /** True when the clip was already stored; false when Polly made it for this request. */
+  cached: boolean;
 }
 
 export interface ApiErrorBody {

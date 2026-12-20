@@ -20,7 +20,7 @@ describe("api client", () => {
   it("sends the demo key only with demo controls", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    setDemoKey("team-demo-key-123456");
+    setDemoKey("test-demo-key-123456");
 
     await api.resetReplay();
     await api.board();
@@ -29,7 +29,7 @@ describe("api client", () => {
     const resetCall = calls[0]!;
     const boardCall = calls[1]!;
     expect(resetCall[0]).toBe(`${API_URL}/demo/reset`);
-    expect(resetCall[1].headers).toMatchObject({ "x-demo-key": "team-demo-key-123456" });
+    expect(resetCall[1].headers).toMatchObject({ "x-demo-key": "test-demo-key-123456" });
     expect(boardCall[1].headers).not.toHaveProperty("x-demo-key");
   });
 

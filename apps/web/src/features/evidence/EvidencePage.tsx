@@ -12,7 +12,7 @@ const BACKTEST: BacktestRow[] = [
   { rule: "Forecast under 1 km, run available at 5 AM (rules v2: HIGH)", dense: [52, 30, 36], moderate: [59, 58, 29], highlight: true },
   { rule: "Same, run available around 6 PM the evening before", dense: [49, 33, 32], moderate: [56, 61, 25] },
   { rule: "UK Met Office day-ahead run, under 1 km", dense: [37, 45, 23], moderate: [44, 73, 16] },
-  { rule: "GFS, any run, under 1 km", dense: [0, 82, 0], moderate: [0, 117, 0] },
+  { rule: "GFS, even its freshest run, under 1 km", dense: [0, 82, 0], moderate: [0, 117, 0] },
   { rule: "Fog reported at the airport the morning before", dense: [42, 40, 37], moderate: [71, 46, 40] },
   { rule: "5 AM forecast, or fog the morning before", dense: [64, 18, 63], moderate: [91, 26, 58] },
   { rule: "Upper bound: the freshest run, which arrives too late to use", dense: [61, 21, 50], moderate: [73, 44, 38] },

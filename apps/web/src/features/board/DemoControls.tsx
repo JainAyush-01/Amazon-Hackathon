@@ -28,7 +28,7 @@ export function DemoControls({ clock }: { clock: ClockView }) {
     <Card>
       <h2 className="font-semibold">Demo controls</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        For presenting the demo. Switching mode or moving the replay clock needs the team's demo key; it is not user security.
+        Switching between live and replay, moving the replay clock and resetting need the demo key.
       </p>
       <label className="mt-3 block text-sm">
         <span className="block text-xs font-semibold">Demo key</span>

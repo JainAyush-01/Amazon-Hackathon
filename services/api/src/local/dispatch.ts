@@ -3,8 +3,10 @@ import { handleApiRequest } from "../http/api-router";
 import { handleEvaluateHttp } from "../http/evaluate-router";
 import type { ApiResult } from "../http/respond";
 import { json } from "../http/respond";
-import { API_ROUTE_KEYS, EVALUATE_ROUTE_KEYS, matchRoute, type RouteMatch } from "../routes";
+import { handleVoiceRequest } from "../http/voice-router";
+import { API_ROUTE_KEYS, EVALUATE_ROUTE_KEYS, VOICE_ROUTE_KEYS, matchRoute, type RouteMatch } from "../routes";
 import type { ServiceContext } from "../services/context";
+import { UnavailableVoiceClips, type VoiceClips } from "../services/voice";
 
 export interface RawRequest {
   method: string;
@@ -35,12 +37,18 @@ export function toApiEvent(request: RawRequest, match: RouteMatch): ApiEvent {
   } as unknown as ApiEvent;
 }
 
-/** Routes a request to the API or evaluation handler exactly as the deployed API Gateway would. */
-export async function dispatch(request: RawRequest, ctx: ServiceContext): Promise<ApiResult> {
+/** Routes a request to the API, evaluation or voice handler exactly as the deployed API Gateway would. */
+export async function dispatch(
+  request: RawRequest,
+  ctx: ServiceContext,
+  voice: VoiceClips = new UnavailableVoiceClips(),
+): Promise<ApiResult> {
   const path = new URL(request.url, "http://localhost").pathname;
   const apiMatch = matchRoute(request.method, path, API_ROUTE_KEYS);
   if (apiMatch) return handleApiRequest(toApiEvent(request, apiMatch), ctx);
   const evaluateMatch = matchRoute(request.method, path, EVALUATE_ROUTE_KEYS);
   if (evaluateMatch) return handleEvaluateHttp(toApiEvent(request, evaluateMatch), ctx);
+  const voiceMatch = matchRoute(request.method, path, VOICE_ROUTE_KEYS);
+  if (voiceMatch) return handleVoiceRequest(toApiEvent(request, voiceMatch), ctx, voice);
   return json(404, { error: { code: "NOT_FOUND", message: "No such endpoint" } });
 }

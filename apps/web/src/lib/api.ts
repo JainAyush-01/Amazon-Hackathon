@@ -1,11 +1,16 @@
 import type {
+  Announcement,
   ApiErrorBody,
   AppNotification,
+  AudioClipResponse,
   BoardResponse,
   ClockView,
   CreateReportInput,
   EvaluateResponse,
+  Language,
+  ParentStatusResponse,
   ReportResponse,
+  RouteDetailResponse,
   SetModeInput,
   StatusResponse,
   UpdateStatusInput,
@@ -93,4 +98,16 @@ export const api = {
     request<{ clock: ClockView; evaluated: number }>("/mode", { method: "POST", body, demo: true }),
   resetReplay: () => request<{ clock: ClockView; cleared: number }>("/demo/reset", { method: "POST", demo: true }),
   simulateReport: () => request<ReportResponse>("/demo/simulate-report", { method: "POST", body: {} }),
+  routeDetail: (routeId: string) => request<RouteDetailResponse>(`/routes/${routeId}`),
+  briefing: (routeId: string) =>
+    request<{ clock: ClockView; announcement: Announcement }>(`/routes/${routeId}/briefing`, { method: "POST" }),
+  announcements: (routeId: string, after: string | null) =>
+    request<{ clock: ClockView; announcements: Announcement[] }>(
+      `/routes/${routeId}/announcements${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+    ),
+  announcementAudio: (routeId: string, announcementId: string, language: Language) =>
+    request<AudioClipResponse>(`/routes/${routeId}/announcements/${announcementId}/audio?lang=${language}`),
+  parentStatus: (busNumber: number) => request<ParentStatusResponse>(`/parent/${busNumber}`),
+  parentAudio: (busNumber: number, language: Language) =>
+    request<AudioClipResponse>(`/parent/${busNumber}/audio?lang=${language}`),
 };

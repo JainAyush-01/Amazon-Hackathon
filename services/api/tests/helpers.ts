@@ -5,6 +5,7 @@ import type { ServiceContext } from "../src/services/context";
 import type { EmailMessage, Notifier } from "../src/services/notifier";
 import type { FetchLike } from "../src/services/providers";
 import { seedDemo } from "../src/services/operations";
+import type { VoiceClips } from "../src/services/voice";
 
 export const DEMO_KEY = "test-demo-key-0123456789";
 /** 06:05 IST on Dec 18, 2026, when Bus 1's attendant reports dense fog at the canal bridge. */
@@ -27,7 +28,9 @@ export interface TestApp {
   demo(method: string, url: string, body?: unknown): Promise<{ status: number; body: any }>;
 }
 
-export async function createTestApp(options: { fetchImpl?: FetchLike; seed?: boolean } = {}): Promise<TestApp> {
+export async function createTestApp(
+  options: { fetchImpl?: FetchLike; seed?: boolean; voice?: (ctx: ServiceContext) => VoiceClips } = {},
+): Promise<TestApp> {
   let realTime = Date.parse("2026-12-19T10:00:00.000Z");
   let ids = 0;
   const notifier = new RecordingNotifier();
@@ -39,11 +42,13 @@ export async function createTestApp(options: { fetchImpl?: FetchLike; seed?: boo
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
   });
   if (options.seed !== false) await seedDemo(ctx);
+  const voice = options.voice?.(ctx);
 
   const call: TestApp["call"] = async (method, url, body, headers = {}) => {
     const result = await dispatch(
       { method, url, headers: { "content-type": "application/json", ...headers }, body: body === undefined ? "" : JSON.stringify(body) },
       ctx,
+      voice,
     );
     return { status: result.statusCode ?? 0, body: result.body ? JSON.parse(result.body) : null };
   };

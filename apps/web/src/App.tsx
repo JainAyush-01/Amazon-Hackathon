@@ -3,7 +3,9 @@ import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { AppFooter, AppHeader, ModeBanner } from "./components/AppShell";
 import { AttendantPage } from "./features/attendant/AttendantPage";
 import { BoardPage } from "./features/board/BoardPage";
+import { DriverPage } from "./features/driver/DriverPage";
 import { EvidencePage } from "./features/evidence/EvidencePage";
+import { ParentPage } from "./features/parent/ParentPage";
 import { queryClient } from "./lib/queries";
 
 function NotFound() {
@@ -26,6 +28,9 @@ export function AppRoutes() {
         <Routes>
           <Route path="/" element={<BoardPage />} />
           <Route path="/attendant" element={<AttendantPage />} />
+          <Route path="/driver" element={<DriverPage />} />
+          <Route path="/parent" element={<ParentPage />} />
+          <Route path="/parent/:busNumber" element={<ParentPage />} />
           <Route path="/evidence" element={<EvidencePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

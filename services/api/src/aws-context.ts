@@ -17,7 +17,7 @@ import { DataStore } from "./store/data-store";
 import { DynamoDriver } from "./store/dynamo-driver";
 
 /** Wires the services to DynamoDB, SNS and (for the API function) the risk-evaluation Lambda. */
-export function createAwsContext(config: ApiConfig, role: "api" | "evaluate"): ServiceContext {
+export function createAwsContext(config: ApiConfig, role: "api" | "evaluate" | "voice"): ServiceContext {
   const documents = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
     marshallOptions: { removeUndefinedValues: true },
   });

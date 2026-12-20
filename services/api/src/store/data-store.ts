@@ -157,6 +157,13 @@ export class DataStore {
     return items.map((item) => strip<Announcement>(item));
   }
 
+  /** One announcement by ID, looked for among the route's latest 200. */
+  async findAnnouncement(mode: Mode, routeId: string, announcementId: string): Promise<Announcement | null> {
+    const items = await this.db.query(announcementPartition(mode, routeId), { descending: true, limit: 200 });
+    const item = items.find((candidate) => candidate.announcementId === announcementId);
+    return item ? strip<Announcement>(item) : null;
+  }
+
   async cached<T>(name: string): Promise<{ value: T; storedAt: string } | null> {
     const item = await this.db.get("CACHE", name);
     return item ? { value: item.value as T, storedAt: String(item.storedAt) } : null;
@@ -166,10 +173,10 @@ export class DataStore {
     await this.db.put({ PK: "CACHE", SK: name, value, storedAt, expiresAt: epochSeconds(storedAt, 1) });
   }
 
-  /** Counts one more use of a daily allowance; false once the cap is reached. */
-  async useDailyAllowance(name: string, realNow: string, cap: number): Promise<boolean> {
+  /** Uses `amount` of a daily allowance (emails, voice characters); false once the cap would be passed. */
+  async useDailyAllowance(name: string, realNow: string, cap: number, amount = 1): Promise<boolean> {
     const day = realNow.slice(0, 10);
-    return (await this.db.increment("USAGE", `${name}#${day}`, 1, cap, epochSeconds(realNow, 3))) !== null;
+    return (await this.db.increment("USAGE", `${name}#${day}`, amount, cap, epochSeconds(realNow, 3))) !== null;
   }
 
   /** Deletes every report, risk, status, notification and announcement for one mode. */
