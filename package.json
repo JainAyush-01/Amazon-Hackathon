@@ -10,7 +10,8 @@
   },
   "workspaces": [
     "packages/*",
-    "services/*"
+    "services/*",
+    "apps/*"
   ],
   "scripts": {
     "test": "vitest run",
@@ -18,6 +19,8 @@
     "typecheck": "tsc -p tsconfig.scripts.json && npm run typecheck --workspaces --if-present",
     "build:api": "npm run build -w @raahrakshak/api",
     "dev:api": "npm run dev -w @raahrakshak/api",
+    "build:web": "npm run build -w @raahrakshak/web",
+    "dev:web": "npm run dev -w @raahrakshak/web",
     "demo:geometry": "tsx scripts/build-demo-geometry.ts",
     "demo:replay": "tsx scripts/build-replay-fixture.ts"
   },

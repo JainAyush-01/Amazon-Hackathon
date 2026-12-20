@@ -5,6 +5,7 @@
   "description": "Types, request schemas, risk rules v2, voice templates and demo data shared by the API and the web app.",
   "license": "MIT",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

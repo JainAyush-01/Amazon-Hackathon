@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-ink: #13233a;
+  --color-ink-soft: #46546a;
+  --color-mist: #f3f5f8;
+  --color-line: #dfe4ea;
+  --color-low: #1d6b45;
+  --color-low-soft: #e5f3eb;
+  --color-moderate: #8a4b00;
+  --color-moderate-soft: #fdf0d8;
+  --color-high: #a8200d;
+  --color-high-soft: #fde6e2;
+  --color-unknown: #4f5967;
+  --color-unknown-soft: #eaedf1;
+}
+
+@layer base {
+  body {
+    @apply bg-mist text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+}
+
+.leaflet-container {
+  font: inherit;
+}

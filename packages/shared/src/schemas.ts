@@ -62,3 +62,8 @@ export type UpdateStatusRequest = z.infer<typeof updateStatusSchema>;
 export type EvaluateRequest = z.infer<typeof evaluateSchema>;
 export type SetModeRequest = z.infer<typeof setModeSchema>;
 export type SimulateReportRequest = z.infer<typeof simulateReportSchema>;
+
+/** Request bodies as a client sends them, before server-side defaults are applied. */
+export type CreateReportInput = z.input<typeof createReportSchema>;
+export type UpdateStatusInput = z.input<typeof updateStatusSchema>;
+export type SetModeInput = z.input<typeof setModeSchema>;

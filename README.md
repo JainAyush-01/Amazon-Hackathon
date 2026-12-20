@@ -18,13 +18,35 @@ The code is written in four parts:
 | Part | What it adds | State |
 |---|---|---|
 | 1. Core | Shared types, request schemas, risk rules v2, Hindi and English voice templates, demo routes, Dec 18 replay data, tests | Done |
-| 2. Backend on AWS | API Gateway, two Lambda functions, DynamoDB, SNS and CloudWatch, defined in AWS SAM for Mumbai (ap-south-1), plus a local server | Done; deploy pending |
-| 3. Web app | Dispatcher board with map, attendant one-tap reports, evidence page | Next |
-| 4. Voice and public pages | Amazon Polly announcements, driver voice mode, parent status page, Amplify Hosting | |
+| 2. Backend on AWS | API Gateway, two Lambda functions, DynamoDB, SNS and CloudWatch, defined in AWS SAM, plus a local server | Done; live in Mumbai (ap-south-1) |
+| 3. Web app | Dispatcher board with map, risk reasons, bus status, notification centre, attendant one-tap reports, evidence page | Done |
+| 4. Voice and public pages | Amazon Polly announcements, driver voice mode, parent status page, Amplify Hosting | Next |
+
+The API is live at `https://pou6qfle0a.execute-api.ap-south-1.amazonaws.com`. Try `GET /health` or `GET /board`.
+
+## The web app
+
+| Page | For | What it does |
+|---|---|---|
+| `/` Board | Transport in-charge | See [Board](#board) below |
+| `/attendant` | Bus attendant, on a phone | Pick the bus, then the stretch, then tap one of four big buttons in Hindi and English. A location is optional and read once, never tracked. |
+| `/evidence` | Judges and schools | The backtest table, the Dec 18 miss, rules v2 and the limits |
+
+### Board
+
+- **Map:** every stretch is coloured by risk on an OpenStreetMap base. Unknown is drawn dashed, so colour is never the only signal.
+- **Reasons:** select a stretch to see its score and each reason, with source, age and the forecast's model run.
+- **Refresh:** re-scores every stretch.
+- **Bus status:** on time, delayed with minutes, or cancelled, with a reason.
+- **Notification centre:** lists alerts and whether each email reached Amazon SNS.
+- **Demo controls:** a key-protected panel to switch live or replay, move the replay clock, or reset.
 
 ## Repository layout
 
 ```text
+apps/web/          React web app (Vite, Tailwind, React Router, TanStack Query, React Leaflet)
+  src/features/        board, attendant, evidence and notification centre
+  src/lib/api.ts       API client; the base URL comes from VITE_API_URL
 packages/shared/   Code used by both the API and the web app
   src/risk-engine.ts   Risk rules v2: one pure function, calculateSegmentRisk()
   src/risk-input.ts    Turns a segment's forecast, airport reading and latest report into the engine's input
@@ -111,10 +133,13 @@ Requires Node.js 22.12 or later.
 
 ```bash
 npm install
-npm test            # unit and API tests
+npm test            # unit, API and web tests
 npm run typecheck   # TypeScript, all packages and scripts
 npm run dev:api     # the API on http://localhost:3001 with an in-memory table
+npm run dev:web     # the web app on http://localhost:5173, talking to the local API
 ```
+
+To point the web app at the deployed API instead, create `apps/web/.env.local` (git-ignored) containing `VITE_API_URL=https://pou6qfle0a.execute-api.ap-south-1.amazonaws.com`. The deployed API accepts requests from `http://localhost:5173`.
 
 The local API starts on the Dec 18 replay at 05:30 IST.
 - **Replay mode** works offline.
